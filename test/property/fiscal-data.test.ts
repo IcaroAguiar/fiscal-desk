@@ -73,9 +73,12 @@ it("CSV e XLSX preservam ordem, células de texto e uma consulta por CNPJ", asyn
           })),
         ).toEqual(input);
 
-        expect(result.outputXlsx).not.toBeNull();
+        if (!result.outputXlsx) throw new Error("Entrega XLSX ausente.");
         const workbook = new ExcelJS.Workbook();
-        await workbook.xlsx.load(Buffer.from(result.outputXlsx ?? []));
+        type ExcelJsLoadBuffer = Parameters<typeof workbook.xlsx.load>[0];
+        await workbook.xlsx.load(
+          Buffer.from(result.outputXlsx) as unknown as ExcelJsLoadBuffer,
+        );
         const sheet = workbook.getWorksheet("Resultados");
         expect(sheet?.rowCount).toBe(input.length + 1);
         expect(

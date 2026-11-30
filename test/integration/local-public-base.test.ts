@@ -1,4 +1,7 @@
+import { randomUUID } from "node:crypto";
+import { once } from "node:events";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Readable } from "node:stream";
@@ -463,31 +466,60 @@ describe("Base Pública Local", () => {
     expect(await readFile(result.filePath)).toEqual(officialSimplesZipBuffer());
   });
 
-  it("downloads Receita public Nextcloud sources through the WebDAV file endpoint", async () => {
+  it("downloads the Receita public share ZIP with Basic auth at the WebDAV boundary", async () => {
     const directory = await mkdtemp(join(tmpdir(), "public-base-download-"));
-    const fetchFile = vi.fn(async () => createOfficialZipResponse());
     tempDirs.push(directory);
-
-    const result = await downloadLocalPublicBaseOfficialSource({
-      directory,
-      fetchFile,
-      source: createOfficialSource({
-        directoryUrl:
-          "https://arquivos.receitafederal.gov.br/public.php/webdav/Dados/Cadastros/CNPJ/2026-06/",
-        fileUrl:
-          "https://arquivos.receitafederal.gov.br/index.php/s/public-share-token/download?path=%2FDados%2FCadastros%2FCNPJ%2F2026-06&files=Simples.zip",
-      }),
+    const token = randomUUID();
+    const requests: Array<{ url: string | undefined; tokenMatches: boolean }> =
+      [];
+    const server = createServer((request, response) => {
+      requests.push({
+        url: request.url,
+        tokenMatches:
+          request.headers.authorization ===
+          `Basic ${Buffer.from(`${token}:`).toString("base64")}`,
+      });
+      response
+        .writeHead(200, { "Content-Type": "application/zip" })
+        .end(officialSimplesZipBuffer());
     });
-
-    expect(result.sizeBytes).toBe(officialSimplesZipBuffer().byteLength);
-    expect(fetchFile).toHaveBeenCalledWith(
-      "https://arquivos.receitafederal.gov.br/public.php/webdav/Dados/Cadastros/CNPJ/2026-06/Simples.zip",
-      expect.objectContaining({
-        headers: expect.objectContaining({
-          Authorization: expect.stringMatching(/^Basic /),
+    try {
+      server.listen(0, "127.0.0.1");
+      await once(server, "listening");
+      const address = server.address();
+      if (!address || typeof address === "string")
+        throw new Error("Loopback indisponível.");
+      const result = await downloadLocalPublicBaseOfficialSource({
+        directory,
+        fetchFile: (url, init) => {
+          const target = new URL(url);
+          expect(target.origin).toBe("https://arquivos.receitafederal.gov.br");
+          return fetch(
+            new URL(target.pathname, `http://127.0.0.1:${address.port}`),
+            init,
+          );
+        },
+        source: createOfficialSource({
+          directoryUrl:
+            "https://arquivos.receitafederal.gov.br/public.php/webdav/Dados/Cadastros/CNPJ/2026-06/",
+          fileUrl: `https://arquivos.receitafederal.gov.br/index.php/s/${token}/download?path=%2FDados%2FCadastros%2FCNPJ%2F2026-06&files=Simples.zip`,
         }),
-      }),
-    );
+      });
+      expect(requests).toEqual([
+        {
+          url: "/public.php/webdav/Dados/Cadastros/CNPJ/2026-06/Simples.zip",
+          tokenMatches: true,
+        },
+      ]);
+      expect(await readFile(result.filePath)).toEqual(
+        officialSimplesZipBuffer(),
+      );
+    } finally {
+      server.closeAllConnections();
+      await new Promise<void>((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve())),
+      );
+    }
   });
 
   it("reuses a downloaded official source only when metadata matches", async () => {
