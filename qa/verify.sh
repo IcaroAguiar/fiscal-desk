@@ -21,6 +21,8 @@ expected="$(node -p 'require("./package.json").packageManager.split("@").at(-1)'
 [[ -d node_modules ]] || { echo "Instale as dependências pelo pnpm do repositório."; exit 1; }
 [[ -z "$(git status --porcelain)" ]] || { echo "Use um checkout limpo para provar o SHA."; exit 1; }
 git rev-parse HEAD > "$evidence/sha"
+pnpm lint
+pnpm typecheck
 node scripts/test-budget.mjs
 export FISCAL_DESK_E2E_OUTPUT_DIR="$evidence"
 pnpm test:e2e | tee "$evidence/output.log"

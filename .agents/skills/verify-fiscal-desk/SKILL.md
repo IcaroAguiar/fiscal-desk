@@ -13,7 +13,7 @@ O app local abre sem conta. Use apenas os CNPJs sintéticos da fixture. O verifi
 
 ## Doctor
 
-Confira o commit em `sha` no diretório de evidência. Cada cenário do Electron confirma o próprio `userData`, espera a janela do Fiscal Desk e lê o histórico pelo preload antes de agir. A primeira execução cancelada e a contagem de checkpoints precisam bater com a fixture.
+Confira o commit em `sha` no diretório de evidência. O hook roda lint e TypeScript antes de iniciar a suíte. Cada cenário do Electron confere sandbox e isolamento da janela, confirma o próprio `userData`, espera a janela do Fiscal Desk e lê o histórico pelo preload antes de agir. A primeira execução cancelada e a contagem de checkpoints precisam bater com a fixture.
 
 ## Drive
 

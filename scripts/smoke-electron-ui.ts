@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { access, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { parse } from "csv-parse/sync";
@@ -102,6 +102,19 @@ try {
     userDataDir,
   );
   assert.equal(await page.evaluate(() => typeof require), "undefined");
+  const windowSecurity = await electronApp.evaluate(({ BrowserWindow }) => {
+    const contents = BrowserWindow.getAllWindows()[0]?.webContents as {
+      getLastWebPreferences(): Record<string, unknown>;
+    };
+    const { contextIsolation, nodeIntegration, sandbox } =
+      contents.getLastWebPreferences();
+    return { contextIsolation, nodeIntegration, sandbox };
+  });
+  assert.deepEqual(windowSecurity, {
+    contextIsolation: true,
+    nodeIntegration: false,
+    sandbox: true,
+  });
   const historyBefore = await page.evaluate(() =>
     window.appBridge.listExecutions(),
   );
@@ -198,22 +211,35 @@ try {
     screenshotPath,
   );
   await checkExclusiveExecution(page);
+  await checkInterruption(page);
+  await checkReceitaConsent(page);
+  const productLogs = mainOutput
+    .match(/^\[csv\].*(?:\n[ \t]+.*)*/gmu)
+    ?.join("\n");
   assert(
-    mainOutput.includes("[csv] processamento iniciado"),
-    "O episódio precisa passar pelo processo principal.",
+    productLogs?.includes("[csv] processamento iniciado"),
+    "O roteiro precisa passar pelo processo principal.",
   );
   for (const privateValue of [
-    sourceFilePath,
+    basename(tempDir),
     "11222333000181",
     "11.222.333/0001-81",
     "98765432000198",
     "98.765.432/0001-98",
+    "12345678000195",
+    "12.345.678/0001-95",
   ]) {
     assert(
-      !mainOutput.includes(privateValue),
-      "O processo principal escreveu dado de entrada no log.",
+      !productLogs?.includes(privateValue),
+      "O log do produto expôs um identificador da fixture.",
     );
   }
+  assert(
+    !/\b(?:sourceFilePath|savedPath|outputPath|checkpointPath)\s*:/u.test(
+      productLogs ?? "",
+    ),
+    "O log do produto expôs um campo de caminho.",
+  );
 
   console.log(
     JSON.stringify(
@@ -355,9 +381,85 @@ async function checkExclusiveExecution(page: Page) {
   );
 }
 
+async function checkInterruption(page: Page) {
+  const outcomes = await page.evaluate(async () => {
+    const results = [];
+    for (const action of ["pauseProcessing", "cancelProcessing"] as const) {
+      const [run, accepted] = await Promise.all([
+        window.appBridge.processCsv({
+          content: `cnpj;observacao\n11222333000181;${action}\n`,
+          provider: "mock",
+        }),
+        window.appBridge[action](),
+      ]);
+      results.push({ accepted, status: run.runStatus });
+    }
+    return results;
+  });
+  assert.deepEqual(outcomes, [
+    { accepted: true, status: "CANCELLED" },
+    { accepted: true, status: "CANCELLED" },
+  ]);
+}
+
+async function checkReceitaConsent(page: Page) {
+  // A planilha sem linhas mantém esta prova na fronteira do IPC.
+  const emptySheet = "cnpj\n";
+  await assert.rejects(
+    () =>
+      page.evaluate(
+        (content) =>
+          window.appBridge.processCsv({
+            content,
+            provider: "receita-web-parallel-experimental",
+          }),
+        emptySheet,
+      ),
+    /modo experimental/iu,
+  );
+  const inputPath = join(tempDir, "entrada-sem-linhas.csv");
+  await writeFile(inputPath, emptySheet);
+  const ledger = new FileProcessExecutionLedger(
+    join(userDataDir, "execution-ledgers"),
+  );
+  const run = await ledger.startRun({
+    cnpjColumn: "cnpj",
+    inputContent: emptySheet,
+    inputFormat: "csv",
+    providerName: "receita-web-parallel-experimental",
+    sourceFilePath: inputPath,
+  });
+  await run.setTotalUniqueLookups(1);
+  await run.finish({ status: "CANCELLED", outputPath: null, summary: null });
+  const resumable = await page.evaluate(async () =>
+    (await window.appBridge.listExecutions()).find(
+      (item) => item.providerName === "receita-web-parallel-experimental",
+    ),
+  );
+  assert(resumable?.canResume);
+  await assert.rejects(
+    () =>
+      page.evaluate(
+        (key) => window.appBridge.resumeExecution(key, "csv"),
+        resumable.ledgerKey,
+      ),
+    /modo experimental/iu,
+  );
+}
+
 async function checkChangedSource(page: Page, ledgerKey: string) {
   await writeFile(sourceFilePath, "entrada sintética alterada");
   try {
+    if (smokeProvider === SIMPLES_PROVIDER.BASE_PUBLICA_LOCAL) {
+      await assert.rejects(
+        () =>
+          page.evaluate(
+            (key) => window.appBridge.resumeExecution(key, "xlsx"),
+            ledgerKey,
+          ),
+        /aviso de Data da Base/iu,
+      );
+    }
     await assert.rejects(
       () =>
         page.evaluate(

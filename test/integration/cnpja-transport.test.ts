@@ -47,6 +47,8 @@ async function withProvider(
 }
 
 it("refaz uma consulta limitada pelo provedor e devolve a resposta fiscal", async () => {
+  const missingStatus = "12345678000195";
+  const notFound = "98765432000198";
   const requests: Array<{
     method: string | undefined;
     url: string | undefined;
@@ -54,6 +56,16 @@ it("refaz uma consulta limitada pelo provedor e devolve a resposta fiscal", asyn
   await withProvider(
     (request, response) => {
       requests.push({ method: request.method, url: request.url });
+      if (request.url === `/office/${notFound}`) {
+        response.writeHead(404).end();
+        return;
+      }
+      if (request.url === `/office/${missingStatus}`) {
+        response
+          .writeHead(200, { "Content-Type": "application/json" })
+          .end(JSON.stringify({ taxId: missingStatus, company: {} }));
+        return;
+      }
       if (requests.length === 1) {
         response.writeHead(429).end();
         return;
@@ -74,6 +86,18 @@ it("refaz uma consulta limitada pelo provedor e devolve a resposta fiscal", asyn
       });
       const request = { method: "GET", url: `/office/${cnpj}` };
       expect(requests).toEqual([request, request]);
+      expect(await adapter.lookup(missingStatus)).toMatchObject({
+        cnpj: missingStatus,
+        status: "PERMANENT_ERROR",
+        simplesNacional: null,
+        simei: null,
+      });
+      expect(await adapter.lookup(notFound)).toMatchObject({
+        cnpj: notFound,
+        status: "NOT_FOUND",
+        simplesNacional: null,
+        simei: null,
+      });
     },
   );
 });

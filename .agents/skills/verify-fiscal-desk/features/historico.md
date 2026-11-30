@@ -9,7 +9,7 @@
 
 ## Sub-features
 
-Histórico local, checkpoint por entrada, retomada, pendências e uma execução ativa por vez.
+Histórico local, checkpoint por entrada, retomada, pendências, uma execução ativa por vez, pausa e cancelamento.
 
 ## How to get to it (user POV)
 
@@ -17,7 +17,7 @@ Abra Histórico. Em uma execução interrompida, escolha Exportar pendências ou
 
 ## Driving it with Electron
 
-`pnpm smoke:electron-ui` abre um perfil com uma execução sintética interrompida. Faça exportar o CSV de pendências e confira dois CNPJs ainda sem consulta. O roteiro tenta retomar com o arquivo alterado, repõe o conteúdo original e confirma a retomada de um CNPJ. Depois da conclusão, a execução fica no histórico e a retomada é recusada.
+`pnpm smoke:electron-ui` abre um perfil com uma execução sintética interrompida. Faça exportar o CSV de pendências e confira dois CNPJs ainda sem consulta. O roteiro tenta retomar com o arquivo alterado, repõe o conteúdo original e confirma a retomada de um CNPJ. Depois da conclusão, a execução fica no histórico e a retomada é recusada. Pausa e cancelamento interrompem a consulta pelo IPC e o resultado fica com estado CANCELLED.
 
 ## Gotchas
 

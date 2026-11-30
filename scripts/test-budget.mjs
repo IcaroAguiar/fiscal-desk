@@ -112,6 +112,24 @@ function count(file, source, legacy) {
       if (test.has(name) || suites.has(name)) {
         const found = modifiers.find((part) => disabled.has(part));
         assert(legacy || !found, `${file}: ${name}.${found} desativa um teste`);
+        if (!legacy && ts.isCallExpression(node)) {
+          for (const argument of node.arguments) {
+            const value = unwrap(argument);
+            if (!ts.isObjectLiteralExpression(value)) continue;
+            for (const property of value.properties) {
+              const namePart = property.name;
+              if (
+                !namePart ||
+                (!ts.isIdentifier(namePart) && !ts.isStringLiteral(namePart))
+              )
+                continue;
+              assert(
+                !disabled.has(namePart.text),
+                `${file}: ${name} usa opção ${namePart.text}`,
+              );
+            }
+          }
+        }
       }
       if (
         test.has(name) &&
@@ -237,6 +255,15 @@ function measure(root, legacy = false) {
     "Suíte vazia",
   );
   assert(totals.desktop.cases > 0, "Roteiros de aplicativo vazios");
+  const allCases = Object.values(totals).reduce(
+    (sum, kind) => sum + kind.cases,
+    0,
+  );
+  assert(
+    legacy || totals.unit.cases * 10 <= allCases,
+    "Unitários acima de 10% dos casos, incluindo os roteiros de aplicativo.",
+  );
+
   return totals;
 }
 
