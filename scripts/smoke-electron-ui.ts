@@ -61,17 +61,19 @@ try {
     throw new Error("Nao foi possivel iniciar o Vite local para o smoke.");
   }
 
+  const electronEnvironment: NodeJS.ProcessEnv = {
+    ...process.env,
+    ELECTRON_ENABLE_LOGGING: "1",
+    ELECTRON_ENABLE_STACK_DUMPING: "1",
+    [FISCAL_DESK_DISABLE_COMPLETION_DIALOG_ENV]: "1",
+    [FISCAL_DESK_DISABLE_DEVTOOLS_ENV]: "1",
+    [FISCAL_DESK_DEV_SERVER_URL_ENV]: `http://127.0.0.1:${address.port}`,
+    [FISCAL_DESK_USER_DATA_DIR_ENV]: userDataDir,
+  };
+  delete electronEnvironment.ELECTRON_RUN_AS_NODE;
   electronApp = await electron.launch({
     args: createElectronLaunchArgs(),
-    env: {
-      ...process.env,
-      ELECTRON_ENABLE_LOGGING: "1",
-      ELECTRON_ENABLE_STACK_DUMPING: "1",
-      [FISCAL_DESK_DISABLE_COMPLETION_DIALOG_ENV]: "1",
-      [FISCAL_DESK_DISABLE_DEVTOOLS_ENV]: "1",
-      [FISCAL_DESK_DEV_SERVER_URL_ENV]: `http://127.0.0.1:${address.port}`,
-      [FISCAL_DESK_USER_DATA_DIR_ENV]: userDataDir,
-    },
+    env: electronEnvironment,
   });
 
   const page = await electronApp.firstWindow();
