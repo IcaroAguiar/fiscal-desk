@@ -8,10 +8,12 @@ export function writeCsv(
   columns?: string[],
 ): string {
   const options: {
+    escape_formulas: true;
     header: true;
     delimiter: CsvDelimiter;
     columns?: string[];
   } = {
+    escape_formulas: true,
     header: true,
     delimiter,
   };
