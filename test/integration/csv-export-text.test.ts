@@ -7,7 +7,8 @@ import { processCsv } from "../../src/core/app/process-csv.use-case";
 import { MockSimplesLookupAdapter } from "../../src/core/simples/adapters/mock-simples-lookup.adapter";
 
 it("entrega texto de origem como texto no CSV processado", async () => {
-  const input = 'cnpj;observacao;referencia\n11222333000181;=1+1;"lote;A"\n';
+  const input =
+    'cnpj;observacao;referencia;saldo_devedor;saldo_credor\n11222333000181;=1+1;"lote;A";-1.250,50;+150,00\n';
   const directory = await mkdtemp(join(tmpdir(), "fiscal-csv-text-"));
   try {
     const path = join(directory, "resultado.csv");
@@ -22,6 +23,8 @@ it("entrega texto de origem como texto no CSV processado", async () => {
         cnpj: "11222333000181",
         observacao: "'=1+1",
         referencia: "lote;A",
+        saldo_devedor: "-1.250,50",
+        saldo_credor: "+150,00",
         status: "SUCCESS",
       }),
     ]);

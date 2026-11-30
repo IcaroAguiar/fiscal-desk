@@ -1,4 +1,4 @@
-import { stringify } from "csv-stringify/sync";
+import { type Options, stringify } from "csv-stringify/sync";
 
 export type CsvDelimiter = "," | ";" | "\t";
 
@@ -7,15 +7,20 @@ export function writeCsv(
   delimiter: CsvDelimiter,
   columns?: string[],
 ): string {
-  const options: {
-    escape_formulas: true;
-    header: true;
-    delimiter: CsvDelimiter;
-    columns?: string[];
-  } = {
-    escape_formulas: true,
+  const options: Options = {
     header: true,
     delimiter,
+    cast: {
+      string(value) {
+        const text = value.trimStart();
+        const signedNumber = /^[+-][0-9]+(?:[.,][0-9]+)*$/u.test(
+          text.trimEnd(),
+        );
+        const spreadsheetPrefix =
+          /^[=+@＝＋－＠-]/u.test(text) || /^[\t\r\n]/u.test(value);
+        return spreadsheetPrefix && !signedNumber ? `'${value}` : value;
+      },
+    },
   };
 
   if (columns) {
