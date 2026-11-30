@@ -13,12 +13,18 @@ export function writeCsv(
     cast: {
       string(value) {
         const text = value.trimStart();
-        const signedNumber = /^[+-][0-9]+(?:[.,][0-9]+)*$/u.test(
-          text.trimEnd(),
-        );
+        const literal = text.trimEnd();
+        const signedNumber =
+          /^[+-][ \u00a0]*(?:[0-9]+(?:[.,][0-9]+)*|[.,][0-9]+)(?:[eE][+-]?[0-9]+)?%?$/u.test(
+            literal,
+          );
+        const signedCurrency =
+          /^[+-][ \u00a0]*R\$[ \u00a0]+[0-9]+(?:[.,][0-9]+)*$/u.test(literal);
         const spreadsheetPrefix =
           /^[=+@＝＋－＠-]/u.test(text) || /^[\t\r\n]/u.test(value);
-        return spreadsheetPrefix && !signedNumber ? `'${value}` : value;
+        return spreadsheetPrefix && !signedNumber && !signedCurrency
+          ? `'${value}`
+          : value;
       },
     },
   };
