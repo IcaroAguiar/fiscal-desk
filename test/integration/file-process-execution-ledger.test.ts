@@ -8,11 +8,11 @@ import { describe, expect, it, vi } from "vitest";
 import {
   createInputFingerprint,
   FileProcessExecutionLedger,
-} from "../../../src/main/execution/file-process-execution-ledger";
+} from "../../src/main/execution/file-process-execution-ledger";
 import {
   PROCESS_CSV_INPUT_FORMAT,
   type ProcessCsvSummary,
-} from "../../../src/main/types";
+} from "../../src/main/types";
 
 describe("FileProcessExecutionLedger", () => {
   it("reuses checkpoints from interrupted runs for the same input and provider", async () => {

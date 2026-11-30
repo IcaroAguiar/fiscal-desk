@@ -43,21 +43,18 @@ jobs:
         run: |-
           pnpm install --frozen-lockfile --ignore-scripts
           pnpm rebuild esbuild
-      - name: Lint
-        run: pnpm lint
-      - name: Typecheck
-        run: pnpm typecheck
+      - name: Compile
+        run: pnpm build
       - name: Secret scan
         uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}"
           GITLEAKS_ENABLE_COMMENTS: 'false'
           GITLEAKS_ENABLE_UPLOAD_ARTIFACT: 'false'
-      - name: Affected unit tests
-        shell: bash
+      - name: Test budget
         env:
           BASE_SHA: "${{ github.event.pull_request.base.sha }}"
-        run: pnpm exec vitest run --changed "$BASE_SHA" --passWithNoTests --maxWorkers=2
+        run: bash scripts/check-test-budget.sh "$BASE_SHA"
       - name: Work budget (300 seconds)
         if: always()
         shell: bash

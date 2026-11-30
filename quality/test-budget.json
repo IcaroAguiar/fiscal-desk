@@ -1,0 +1,27 @@
+{
+  "unit": {
+    "files": 3,
+    "cases": 12,
+    "lines": 213
+  },
+  "property": {
+    "files": 1,
+    "cases": 4,
+    "lines": 85
+  },
+  "file": {
+    "files": 14,
+    "cases": 101,
+    "lines": 3140
+  },
+  "desktop": {
+    "files": 6,
+    "cases": 7,
+    "lines": 1043
+  },
+  "support": {
+    "files": 2,
+    "cases": 0,
+    "lines": 10
+  }
+}
