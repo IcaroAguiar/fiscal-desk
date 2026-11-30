@@ -492,7 +492,7 @@ describe("Base Pública Local", () => {
       const result = await downloadLocalPublicBaseOfficialSource({
         directory,
         fetchFile: (url, init) => {
-          const target = new URL(url);
+          const target = new URL(url instanceof Request ? url.url : url);
           expect(target.origin).toBe("https://arquivos.receitafederal.gov.br");
           return fetch(
             new URL(target.pathname, `http://127.0.0.1:${address.port}`),
