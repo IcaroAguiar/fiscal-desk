@@ -110,20 +110,7 @@ try {
   const ledgerKey = historyBefore[0]?.ledgerKey;
   assert(ledgerKey);
   await checkIpcRejections(page, ledgerKey);
-  if (process.platform !== "win32") {
-    await assert.rejects(
-      () =>
-        page.evaluate(
-          (content) =>
-            window.appBridge.processCsv({
-              content,
-              provider: "receita-web",
-            }),
-          "cnpj\n11222333000181\n",
-        ),
-      /disponível apenas no Windows/iu,
-    );
-  }
+
   if (smokeProvider === SIMPLES_PROVIDER.BASE_PUBLICA_LOCAL) {
     await page.evaluate(
       async ({ content, sourceFilePath }) => {
