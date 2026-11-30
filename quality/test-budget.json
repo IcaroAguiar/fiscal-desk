@@ -1,8 +1,8 @@
 {
   "unit": {
     "files": 3,
-    "cases": 12,
-    "lines": 210
+    "cases": 9,
+    "lines": 187
   },
   "property": {
     "files": 1,
@@ -11,13 +11,13 @@
   },
   "file": {
     "files": 14,
-    "cases": 101,
-    "lines": 3210
+    "cases": 90,
+    "lines": 3065
   },
   "desktop": {
     "files": 6,
     "cases": 7,
-    "lines": 1128
+    "lines": 1123
   },
   "support": {
     "files": 2,

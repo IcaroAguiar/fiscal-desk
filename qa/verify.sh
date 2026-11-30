@@ -20,9 +20,15 @@ expected="$(node -p 'require("./package.json").packageManager.split("@").at(-1)'
 [[ "$(pnpm --version)" == "$expected" ]]
 [[ -d node_modules ]] || { echo "Instale as dependências pelo pnpm do repositório."; exit 1; }
 [[ -z "$(git status --porcelain)" ]] || { echo "Use um checkout limpo para provar o SHA."; exit 1; }
-git rev-parse HEAD > "$evidence/sha"
+head="$(git rev-parse HEAD)"
+[[ "$head" == "${FISCAL_DESK_VERIFY_EXPECTED_SHA:-$head}" ]] || { echo "O checkout mudou antes da verificação."; exit 1; }
+printf '%s\n' "$head" > "$evidence/sha"
 pnpm lint
 pnpm typecheck
 node scripts/test-budget.mjs
 export FISCAL_DESK_E2E_OUTPUT_DIR="$evidence"
 pnpm test:e2e | tee "$evidence/output.log"
+[[ "$(git rev-parse HEAD)" == "$head" && -z "$(git status --porcelain)" ]] || {
+  echo "O checkout mudou durante a verificação."
+  exit 1
+}

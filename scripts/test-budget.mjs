@@ -100,6 +100,48 @@ function count(file, source, legacy) {
     });
     return rows;
   }
+  function resolveOption(expression, depth = 0) {
+    const option = unwrap(expression);
+    if (!ts.isIdentifier(option) || depth >= 10) return option;
+    for (let scope = option.parent; scope; scope = scope.parent) {
+      if (!ts.isBlock(scope) && !ts.isSourceFile(scope)) continue;
+      for (const statement of scope.statements) {
+        if (!ts.isVariableStatement(statement)) continue;
+        const bindings = statement.declarationList;
+        const binding = bindings.declarations.find(
+          ({ name }) => ts.isIdentifier(name) && name.text === option.text,
+        );
+        if (!binding) continue;
+        return bindings.flags & ts.NodeFlags.Const && binding.initializer
+          ? resolveOption(binding.initializer, depth + 1)
+          : option;
+      }
+    }
+    return option;
+  }
+
+  function checkOptions(node) {
+    let hasCallback = false;
+    for (const argument of node.arguments.slice(1)) {
+      const value = resolveOption(argument);
+      if (ts.isArrowFunction(value) || ts.isFunctionExpression(value)) {
+        hasCallback = true;
+        continue;
+      }
+      if (ts.isNumericLiteral(value)) continue;
+      assert(ts.isObjectLiteralExpression(value), file + ": opção não mensurável");
+      for (const property of value.properties) {
+        const name = property.name;
+        assert(
+          name && (ts.isIdentifier(name) || ts.isStringLiteral(name)),
+          file + ": opção não mensurável",
+        );
+        assert(!disabled.has(name.text), file + ": usa opção " + name.text);
+      }
+    }
+    assert(hasCallback, file + ": caso ou grupo sem função executável");
+  }
+
   let cases = 0;
   function visit(node) {
     const expression = ts.isCallExpression(node)
@@ -109,27 +151,26 @@ function count(file, source, legacy) {
         : null;
     if (expression) {
       const [name, ...modifiers] = parts(expression);
+      if (!legacy && ts.isCallExpression(node)) {
+        const table = ts.isCallExpression(expression)
+          ? expression.expression
+          : ts.isTaggedTemplateExpression(expression)
+            ? expression.tag
+            : null;
+        if (table) {
+          const [target, modifier] = parts(table);
+          if (
+            (test.has(target) || suites.has(target)) &&
+            modifier === "each"
+          )
+            checkOptions(node);
+        }
+      }
       if (test.has(name) || suites.has(name)) {
         const found = modifiers.find((part) => disabled.has(part));
         assert(legacy || !found, `${file}: ${name}.${found} desativa um teste`);
-        if (!legacy && ts.isCallExpression(node)) {
-          for (const argument of node.arguments) {
-            const value = unwrap(argument);
-            if (!ts.isObjectLiteralExpression(value)) continue;
-            for (const property of value.properties) {
-              const namePart = property.name;
-              if (
-                !namePart ||
-                (!ts.isIdentifier(namePart) && !ts.isStringLiteral(namePart))
-              )
-                continue;
-              assert(
-                !disabled.has(namePart.text),
-                `${file}: ${name} usa opção ${namePart.text}`,
-              );
-            }
-          }
-        }
+        if (!legacy && ts.isCallExpression(node) && !modifiers.includes("each"))
+          checkOptions(node);
       }
       if (
         test.has(name) &&

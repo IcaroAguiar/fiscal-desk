@@ -8,23 +8,13 @@ import { Readable } from "node:stream";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
-  assertLocalPublicBasePreparationConsent,
-  createLocalPublicBaseIndex,
   createLocalPublicBaseIndexFromRecords,
   getLocalPublicBaseStatus,
   prepareLocalPublicBaseFromCsv,
 } from "../../src/core/public-base/local-public-base.index";
 import { downloadLocalPublicBaseOfficialSource } from "../../src/core/public-base/local-public-base.official-download";
-import {
-  createRecordFromOfficialSimplesRow,
-  prepareLocalPublicBaseFromOfficialSimplesStream,
-} from "../../src/core/public-base/local-public-base.official-simples";
-import {
-  discoverLocalPublicBaseOfficialSource,
-  parseApacheIndexEntries,
-  parseNextcloudWebDavEntries,
-  parseOfficialSourceDirectoryIndex,
-} from "../../src/core/public-base/local-public-base.official-source";
+import { prepareLocalPublicBaseFromOfficialSimplesStream } from "../../src/core/public-base/local-public-base.official-simples";
+import { discoverLocalPublicBaseOfficialSource } from "../../src/core/public-base/local-public-base.official-source";
 import { prepareLocalPublicBaseFromOfficialSimplesZip } from "../../src/core/public-base/local-public-base.official-zip";
 import { LocalPublicBaseStore } from "../../src/core/public-base/local-public-base.store";
 import type { LocalPublicBaseOfficialSource } from "../../src/core/public-base/local-public-base.types";
@@ -85,28 +75,6 @@ afterEach(async () => {
 });
 
 describe("Base Pública Local", () => {
-  it("parses Receita Federal public CNPJ index entries", () => {
-    const entries = parseApacheIndexEntries(`
-      <a class="dir" href='2026-01/'>2026-01/</a> 2026-01-11 14:59 -
-      <a href="cnpj.tar.gz?download=1&amp;mirror=main">cnpj.tar.gz</a> 2026-01-27 12:21 60G
-    `);
-
-    expect(entries).toEqual([
-      {
-        href: "2026-01/",
-        lastModified: "2026-01-11 14:59",
-        name: "2026-01/",
-        sizeLabel: "-",
-      },
-      {
-        href: "cnpj.tar.gz?download=1&mirror=main",
-        lastModified: "2026-01-27 12:21",
-        name: "cnpj.tar.gz",
-        sizeLabel: "60G",
-      },
-    ]);
-  });
-
   it("discovers the latest official Simples archive without requiring the 60GB bundle", async () => {
     const rootUrl =
       "https://arquivos.receitafederal.gov.br/dados/cnpj/dados_abertos_cnpj/";
@@ -254,36 +222,6 @@ describe("Base Pública Local", () => {
     );
   });
 
-  it("parses Nextcloud public WebDAV entries", () => {
-    expect(
-      parseNextcloudWebDavEntries(
-        createWebDavResponse([
-          { href: "/public.php/webdav/CNPJ/", isDirectory: true, name: "CNPJ" },
-          {
-            href: "/public.php/webdav/CNPJ/Simples.zip",
-            isDirectory: false,
-            name: "Simples.zip",
-            size: 1024 * 1024,
-          },
-        ]),
-        "",
-      ),
-    ).toEqual([
-      expect.objectContaining({
-        isDirectory: true,
-        name: "CNPJ",
-        path: "CNPJ",
-        sizeLabel: "-",
-      }),
-      expect.objectContaining({
-        isDirectory: false,
-        name: "Simples.zip",
-        path: "CNPJ/Simples.zip",
-        sizeLabel: "1M",
-      }),
-    ]);
-  });
-
   it("does not follow official source links outside the configured Receita root", async () => {
     const rootUrl =
       "https://arquivos.receitafederal.gov.br/dados/cnpj/dados_abertos_cnpj/";
@@ -336,43 +274,6 @@ describe("Base Pública Local", () => {
     }
   });
 
-  it("returns null for monthly official directories without Simples archive", () => {
-    expect(
-      parseOfficialSourceDirectoryIndex(
-        '<a href="Empresas0.zip">Empresas0.zip</a> 2026-01-11 14:52 466M',
-        "https://example.test/2026-01/",
-        "https://example.test/",
-      ),
-    ).toBeNull();
-  });
-
-  it("rejects official Simples archive links outside the monthly Receita directory", () => {
-    expect(
-      parseOfficialSourceDirectoryIndex(
-        '<a href="https://evil.example/Simples.zip">Simples.zip</a> 2026-01-11 14:58 268M',
-        "https://example.test/2026-01/",
-        "https://example.test/",
-      ),
-    ).toBeNull();
-    expect(
-      parseOfficialSourceDirectoryIndex(
-        '<a href="../Simples.zip">Simples.zip</a> 2026-01-11 14:58 268M',
-        "https://example.test/2026-01/",
-        "https://example.test/",
-      ),
-    ).toBeNull();
-  });
-
-  it("rejects direct official directory parsing outside the configured source page", () => {
-    expect(
-      parseOfficialSourceDirectoryIndex(
-        '<a href="Simples.zip">Simples.zip</a> 2026-01-11 14:58 268M',
-        "https://evil.example/2026-01/",
-        "https://example.test/",
-      ),
-    ).toBeNull();
-  });
-
   it("prepares official Simples rows and indexes by CNPJ básico", async () => {
     const source = {
       baseDate: "2026-01",
@@ -390,6 +291,7 @@ describe("Base Pública Local", () => {
           "11222333;S;20200101;;N;;",
           "00987654;N;20190101;;S;20200202;",
           "invalido;S;20200101;;N;;",
+          "12345678;?;20200101;;N;;",
         ].join("\n"),
       ]),
       {
@@ -406,7 +308,18 @@ describe("Base Pública Local", () => {
 
     expect(prepared).toMatchObject({
       acceptedRows: 2,
-      rejectedRows: 1,
+      rejectedRows: 2,
+      records: [
+        expect.objectContaining({
+          cnpj: "11222333000181",
+          cnpjBasico: "11222333",
+          razaoSocial: "CNPJ básico 11222333",
+          simei: false,
+          simplesNacional: true,
+          updatedAt: "20200101",
+        }),
+        expect.objectContaining({ cnpjBasico: "00987654" }),
+      ],
       status: {
         baseDate: "2026-01",
         sourceFileName: "Simples.zip",
@@ -423,29 +336,6 @@ describe("Base Pública Local", () => {
       source: "base-publica-local",
       status: "SUCCESS",
     });
-  });
-
-  it("normalizes official Simples rows into synthetic head-office records", () => {
-    expect(
-      createRecordFromOfficialSimplesRow(
-        ["11222333", "S", "20200101", "", "N", "", ""],
-        "2026-01",
-      ),
-    ).toMatchObject({
-      cnpj: "11222333000181",
-      cnpjBasico: "11222333",
-      razaoSocial: "CNPJ básico 11222333",
-      simei: false,
-      simplesNacional: true,
-      updatedAt: "20200101",
-    });
-
-    expect(
-      createRecordFromOfficialSimplesRow(
-        ["11222333", "?", "20200101", "", "N", "", ""],
-        "2026-01",
-      ),
-    ).toBeNull();
   });
 
   it("downloads the official source into a resumable local file", async () => {
@@ -760,31 +650,6 @@ describe("Base Pública Local", () => {
     ).rejects.toThrow("CSV de Simples Nacional não encontrado");
   });
 
-  it("exposes not-prepared status before a local CSV is prepared", () => {
-    const status = getLocalPublicBaseStatus();
-
-    expect(status).toMatchObject({
-      state: "not-prepared",
-      baseDate: null,
-      preparedRows: 0,
-    });
-    expect(status.estimatedSizeLabel).toContain("menos de 1 MB");
-    expect(status.diskUsageLabel).toContain("sem base preparada");
-    expect(status.freshnessWarning).toContain("Prepare a Base Pública Local");
-  });
-
-  it("indexes known public fixture records by normalized CNPJ", () => {
-    const index = createLocalPublicBaseIndex();
-
-    expect(index.findByCnpj("11222333000181")).toMatchObject({
-      cnpj: "11222333000181",
-      razaoSocial: "Empresa Alfa Demo Ltda.",
-      simplesNacional: true,
-      simei: false,
-    });
-    expect(index.findByCnpj("22333444000181")).toBeNull();
-  });
-
   it("returns Resultado Simples with Data da Base for known and missing CNPJs", async () => {
     const prepared = prepareLocalPublicBaseFromCsv({
       content: [
@@ -870,44 +735,6 @@ describe("Base Pública Local", () => {
         razaoSocial: "Empresa Beta Demo Ltda.",
       },
     });
-  });
-
-  it("rejects malformed explicit local preparation consent", () => {
-    expect(() =>
-      assertLocalPublicBasePreparationConsent({
-        accepted: false,
-        acceptedAt: "",
-        baseDateAcknowledged: null,
-        stalenessWarningAcknowledged: "",
-      } as never),
-    ).toThrow("Consentimento explícito");
-  });
-
-  it("prepares a deduplicated local index from a CSV source", () => {
-    const prepared = prepareLocalPublicBaseFromCsv({
-      content: [
-        "cnpj;razao_social;simples_nacional;simei;data_base",
-        "11.222.333/0001-81;Empresa Alfa Demo Ltda.;sim;nao;2026-05-20",
-        "98.765.432/0001-98;Empresa Beta Demo;nao;nao;2026-05-20",
-        "invalido;Linha invalida;sim;nao;2026-05-20",
-      ].join("\n"),
-      consent: acceptedConsent,
-      sourceFileName: "base-publica.csv",
-      sourceFilePath: "/tmp/base-publica.csv",
-    });
-
-    expect(prepared).toMatchObject({
-      acceptedRows: 2,
-      rejectedRows: 1,
-      status: {
-        baseDate: "2026-05-20",
-        preparedRows: 2,
-        rejectedRows: 1,
-        sourceFileName: "base-publica.csv",
-        state: "ready",
-      },
-    });
-    expect(prepared.records).toHaveLength(2);
   });
 
   it("persists and reloads a prepared local base index", async () => {

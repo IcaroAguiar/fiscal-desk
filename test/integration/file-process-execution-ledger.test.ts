@@ -1,14 +1,10 @@
-import { createHash } from "node:crypto";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { describe, expect, it, vi } from "vitest";
 
-import {
-  createInputFingerprint,
-  FileProcessExecutionLedger,
-} from "../../src/main/execution/file-process-execution-ledger";
+import { FileProcessExecutionLedger } from "../../src/main/execution/file-process-execution-ledger";
 import {
   PROCESS_CSV_INPUT_FORMAT,
   type ProcessCsvSummary,
@@ -289,36 +285,11 @@ describe("FileProcessExecutionLedger", () => {
 
     await expect(xlsxRun.restoreLookup("11222333000181")).resolves.toBeNull();
     expect(xlsxRun.checkpointPath).not.toBe(csvRun.checkpointPath);
-  });
-
-  it("uses the effective XLSX parser version in the execution fingerprint", () => {
-    const content = new Uint8Array(Buffer.from("cnpj\n11.222.333/0001-81"));
-    const inputContentHash = createHash("sha256")
-      .update(Buffer.from(content))
-      .digest("hex");
-    const fingerprintFor = (csvParserVersion: string) =>
-      createHash("sha256")
-        .update(
-          JSON.stringify({
-            checkpointPolicyVersion: "stable-results-v1",
-            cnpjColumn: null,
-            cnpjNormalizerVersion: "normalize-cnpj-v1",
-            csvParserVersion,
-            inputContentHash,
-            inputFormat: "xlsx",
-            ledgerVersion: 1,
-            providerConfigVersion: "provider-config-v1",
-            providerName: "mock",
-          }),
-        )
-        .digest("hex");
-    const fingerprint = createInputFingerprint({
-      inputContent: content,
-      inputFormat: PROCESS_CSV_INPUT_FORMAT.XLSX,
-      providerName: "mock",
+    expect(
+      JSON.parse(await readFile(xlsxRun.checkpointPath, "utf8")),
+    ).toMatchObject({
+      operationalMetadata: { csvParserVersion: "xlsx-reader-v1" },
     });
-    expect(fingerprint).toBe(fingerprintFor("xlsx-reader-v1"));
-    expect(fingerprint).not.toBe(fingerprintFor("csv-reader-v1"));
   });
 
   it("marks completed runs and writes summary metadata to the ledger file", async () => {

@@ -86,13 +86,10 @@ try {
     env: electronEnvironment,
   });
 
-  let mainOutput = "";
-  for (const stream of [
-    electronApp.process().stdout,
-    electronApp.process().stderr,
-  ]) {
-    stream?.on("data", (chunk: Buffer) => {
-      mainOutput += chunk.toString();
+  const mainLogs = { stdout: "", stderr: "" };
+  for (const channel of ["stdout", "stderr"] as const) {
+    electronApp.process()[channel]?.on("data", (chunk: Buffer) => {
+      mainLogs[channel] += chunk.toString();
     });
   }
   const page = await electronApp.firstWindow();
@@ -213,11 +210,9 @@ try {
   await checkExclusiveExecution(page);
   await checkInterruption(page);
   await checkReceitaConsent(page);
-  const productLogs = mainOutput
-    .match(/^\[csv\].*(?:\n[ \t]+.*)*/gmu)
-    ?.join("\n");
+  const mainOutput = [mainLogs.stdout, mainLogs.stderr].join("\n");
   assert(
-    productLogs?.includes("[csv] processamento iniciado"),
+    mainOutput.includes("[csv] processamento iniciado"),
     "O roteiro precisa passar pelo processo principal.",
   );
   for (const privateValue of [
@@ -230,13 +225,13 @@ try {
     "12.345.678/0001-95",
   ]) {
     assert(
-      !productLogs?.includes(privateValue),
+      !mainOutput.includes(privateValue),
       "O log do produto expôs um identificador da fixture.",
     );
   }
   assert(
     !/\b(?:sourceFilePath|savedPath|outputPath|checkpointPath)\s*:/u.test(
-      productLogs ?? "",
+      mainOutput,
     ),
     "O log do produto expôs um campo de caminho.",
   );
