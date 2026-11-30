@@ -144,12 +144,6 @@ describe("parseReceitaResult", () => {
     });
   });
 
-  describe("INVALID_CNPJ case", () => {});
-
-  describe("TEMPORARY_ERROR case", () => {});
-
-  describe("UNPARSABLE_RESULT case", () => {});
-
   describe("input validation", () => {
     it("does not copy page text or sensitive markers into diagnostics", () => {
       const pageText = createSensitiveMarkerText();
