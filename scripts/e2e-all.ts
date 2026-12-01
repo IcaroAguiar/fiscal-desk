@@ -1,12 +1,10 @@
 import { spawn } from "node:child_process";
-import { mkdir, writeFile } from "node:fs/promises";
+import { glob, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { PROCESS_CSV_INPUT_FORMAT } from "../src/core/app/process-csv.types";
-import { SIMPLES_PROVIDER } from "../src/core/simples/simples-provider.names";
-
-type E2eStep = {
+export type E2eStep = {
   name: string;
   command: string;
   args: string[];
@@ -25,17 +23,23 @@ type E2eStepResult = {
 };
 
 const pnpmCommand = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
-const tsxCommand = process.platform === "win32" ? "tsx.cmd" : "tsx";
-const smokeProviderEnv = "SMOKE_PROVIDER";
-const electronSmokeProviderEnv = "FISCAL_DESK_SMOKE_PROVIDER";
-const electronSmokeInputFormatEnv = "FISCAL_DESK_SMOKE_INPUT_FORMAT";
-const visualSmokeOutputDirEnv = "VISUAL_SMOKE_OUTPUT_DIR";
 const outputDir = resolve(
-  process.env.FISCAL_DESK_E2E_OUTPUT_DIR ??
-    join(tmpdir(), "fiscal-desk-e2e"),
+  process.env.FISCAL_DESK_E2E_OUTPUT_DIR ?? join(tmpdir(), "fiscal-desk-e2e"),
 );
 const visualSmokeOutputDir = join(outputDir, "visual-smoke");
 
+const flowRoot = fileURLToPath(new URL("../qa/flows/", import.meta.url));
+const files = await Array.fromAsync(glob("*.flow.ts", { cwd: flowRoot }));
+if (files.length === 0)
+  throw new Error("Nenhum roteiro de aplicativo encontrado.");
+const flows = await Promise.all(
+  files.sort().map(async (file) => {
+    const module: { default: E2eStep[] } = await import(
+      pathToFileURL(join(flowRoot, file)).href
+    );
+    return module.default;
+  }),
+);
 const steps: E2eStep[] = [
   {
     name: "contracts-and-coverage",
@@ -47,105 +51,12 @@ const steps: E2eStep[] = [
     ],
   },
   {
-    name: "core-csv-mock-provider",
-    command: pnpmCommand,
-    args: ["smoke:real-csv"],
-    env: { [smokeProviderEnv]: SIMPLES_PROVIDER.MOCK },
-    validates: [
-      "CSV ingestion with a real fixture",
-      "CNPJ normalization and validation",
-      "deduplication and CSV output",
-      "offline mock provider",
-    ],
-  },
-  {
-    name: "core-csv-local-public-base-provider",
-    command: pnpmCommand,
-    args: ["smoke:real-csv"],
-    env: { [smokeProviderEnv]: SIMPLES_PROVIDER.BASE_PUBLICA_LOCAL },
-    validates: [
-      "Base Publica Local preparation with consent",
-      "CSV ingestion against local public-base index",
-      "provider lookup without network dependency",
-    ],
-  },
-  {
     name: "runtime-build",
     command: pnpmCommand,
     args: ["build"],
     validates: ["renderer production build", "Electron main/preload build"],
   },
-  {
-    name: "electron-csv-mock-xlsx-delivery",
-    command: tsxCommand,
-    args: ["scripts/smoke-electron-ui.ts"],
-    env: {
-      [electronSmokeInputFormatEnv]: PROCESS_CSV_INPUT_FORMAT.CSV,
-      [electronSmokeProviderEnv]: SIMPLES_PROVIDER.MOCK,
-    },
-    validates: [
-      "Electron runtime with CSV input",
-      "mock provider selection",
-      "checkpoint resume and execution history",
-      "XLSX autosave delivery",
-    ],
-  },
-  {
-    name: "electron-csv-local-public-base-xlsx-delivery",
-    command: tsxCommand,
-    args: ["scripts/smoke-electron-ui.ts"],
-    env: {
-      [electronSmokeInputFormatEnv]: PROCESS_CSV_INPUT_FORMAT.CSV,
-      [electronSmokeProviderEnv]: SIMPLES_PROVIDER.BASE_PUBLICA_LOCAL,
-    },
-    validates: [
-      "Electron runtime with CSV input",
-      "Base Publica Local consent and ready status",
-      "checkpoint resume and execution history",
-      "XLSX autosave delivery",
-    ],
-  },
-  {
-    name: "electron-xlsx-mock-xlsx-delivery",
-    command: tsxCommand,
-    args: ["scripts/smoke-electron-ui.ts"],
-    env: {
-      [electronSmokeInputFormatEnv]: PROCESS_CSV_INPUT_FORMAT.XLSX,
-      [electronSmokeProviderEnv]: SIMPLES_PROVIDER.MOCK,
-    },
-    validates: [
-      "Electron runtime with XLSX input",
-      "mock provider selection",
-      "checkpoint resume and execution history",
-      "XLSX autosave delivery",
-    ],
-  },
-  {
-    name: "electron-xlsx-local-public-base-xlsx-delivery",
-    command: tsxCommand,
-    args: ["scripts/smoke-electron-ui.ts"],
-    env: {
-      [electronSmokeInputFormatEnv]: PROCESS_CSV_INPUT_FORMAT.XLSX,
-      [electronSmokeProviderEnv]: SIMPLES_PROVIDER.BASE_PUBLICA_LOCAL,
-    },
-    validates: [
-      "Electron runtime with XLSX input",
-      "Base Publica Local consent and ready status",
-      "checkpoint resume and execution history",
-      "XLSX autosave delivery",
-    ],
-  },
-  {
-    name: "visual-ui-responsive-states",
-    command: pnpmCommand,
-    args: ["smoke:visual"],
-    env: { [visualSmokeOutputDirEnv]: visualSmokeOutputDir },
-    validates: [
-      "responsive renderer states",
-      "desktop/tablet/mobile overflow checks",
-      "button clipping and overlap checks",
-    ],
-  },
+  ...flows.flat(),
 ];
 
 await mkdir(outputDir, { recursive: true });
@@ -178,9 +89,14 @@ function runStep(
   step: E2eStep,
 ): Promise<{ exitCode: number | null; signal: NodeJS.Signals | null }> {
   return new Promise((resolveStep, reject) => {
-    const child = spawn(step.command, step.args, {
+    const command =
+      process.platform === "win32" && step.command === "tsx"
+        ? "tsx.cmd"
+        : step.command;
+    const child = spawn(command, step.args, {
       env: {
         ...process.env,
+        VISUAL_SMOKE_OUTPUT_DIR: visualSmokeOutputDir,
         ...step.env,
       },
       shell: process.platform === "win32",
