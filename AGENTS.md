@@ -86,6 +86,8 @@ pnpm compare:receita-web <csv-processado> [saida.csv] [--mode sample|errors|all]
 
 ## Validação esperada
 
+Para conferir uma mudança no aplicativo compilado, use [verify-fiscal-desk](.agents/skills/verify-fiscal-desk/SKILL.md).
+
 - Docs-only: rode `git diff --check` e confira links/paths alterados.
 - Código core/provider/export/ingestão: `pnpm lint`, `pnpm typecheck`, `pnpm test` e `pnpm smoke:real-csv`.
 - IPC, preload, Electron, execução ou entrega: inclua `pnpm smoke:electron-ui`.
