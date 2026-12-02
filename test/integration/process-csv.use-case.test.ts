@@ -263,20 +263,20 @@ describe("processCsv", () => {
       deliveryOptionId: FISCAL_EXPORT_DELIVERY_OPTION_ID.DETAILED_JSON,
       message: "Opcao de entrega indisponivel",
     },
-  ])("rejects non-executable delivery option $deliveryOptionId before lookup", async ({
-    deliveryOptionId,
-    message,
-  }) => {
-    const csv = ["nome;cpf_cnpj", "Empresa A;11.222.333/0001-81"].join("\n");
-    const provider = new CountingSuccessLookupAdapter();
+  ])(
+    "rejects non-executable delivery option $deliveryOptionId before lookup",
+    async ({ deliveryOptionId, message }) => {
+      const csv = ["nome;cpf_cnpj", "Empresa A;11.222.333/0001-81"].join("\n");
+      const provider = new CountingSuccessLookupAdapter();
 
-    await expect(
-      processCsv(csv, provider, {
-        deliveryOptionId: deliveryOptionId as never,
-      }),
-    ).rejects.toThrow(message);
-    expect(provider.calls).toEqual([]);
-  });
+      await expect(
+        processCsv(csv, provider, {
+          deliveryOptionId: deliveryOptionId as never,
+        }),
+      ).rejects.toThrow(message);
+      expect(provider.calls).toEqual([]);
+    },
+  );
 
   it("processes rows with the Base Pública Local provider and records Data da Base in the result", async () => {
     const csv = [
