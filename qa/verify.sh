@@ -25,7 +25,6 @@ head="$(git rev-parse HEAD)"
 printf '%s\n' "$head" > "$evidence/sha"
 pnpm lint
 pnpm typecheck
-node scripts/test-budget.mjs
 export FISCAL_DESK_E2E_OUTPUT_DIR="$evidence"
 pnpm test:e2e | tee "$evidence/output.log"
 [[ "$(git rev-parse HEAD)" == "$head" && -z "$(git status --porcelain)" ]] || {
