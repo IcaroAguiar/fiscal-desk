@@ -217,35 +217,35 @@ describe("processCsv progress", () => {
     expect(progressEvents).toEqual([]);
   });
 
-  it.each([
-    "CAPTCHA_REQUIRED",
-    "BLOCKED",
-  ] as const)("requests a global stop when an experimental assisted lookup returns %s", async (blockingStatus) => {
-    const csv = [
-      "nome;cpf_cnpj",
-      "Empresa A;11.222.333/0001-81",
-      "Empresa B;12.345.678/0001-95",
-      "Empresa C;44.555.666/0001-81",
-      "Empresa D;55.666.777/0001-81",
-    ].join("\n");
-    const provider = new CaptchaStoppingLookupAdapter(blockingStatus);
-    const controller = new AbortController();
-    const stoppedStatuses: SimplesLookupResult["status"][] = [];
+  it.each(["CAPTCHA_REQUIRED", "BLOCKED"] as const)(
+    "requests a global stop when an experimental assisted lookup returns %s",
+    async (blockingStatus) => {
+      const csv = [
+        "nome;cpf_cnpj",
+        "Empresa A;11.222.333/0001-81",
+        "Empresa B;12.345.678/0001-95",
+        "Empresa C;44.555.666/0001-81",
+        "Empresa D;55.666.777/0001-81",
+      ].join("\n");
+      const provider = new CaptchaStoppingLookupAdapter(blockingStatus);
+      const controller = new AbortController();
+      const stoppedStatuses: SimplesLookupResult["status"][] = [];
 
-    const result = await processCsv(csv, provider, {
-      maxConcurrentLookups: 3,
-      requestGlobalStop(status) {
-        stoppedStatuses.push(status);
-        controller.abort();
-      },
-      signal: controller.signal,
-      stopOnLookupStatuses: ["CAPTCHA_REQUIRED", "BLOCKED"],
-    });
+      const result = await processCsv(csv, provider, {
+        maxConcurrentLookups: 3,
+        requestGlobalStop(status) {
+          stoppedStatuses.push(status);
+          controller.abort();
+        },
+        signal: controller.signal,
+        stopOnLookupStatuses: ["CAPTCHA_REQUIRED", "BLOCKED"],
+      });
 
-    expect(stoppedStatuses).toEqual([blockingStatus]);
-    expect(result.runStatus).toBe("CANCELLED");
-    expect(provider.calls.length).toBeLessThan(4);
-    expect(result.outputCsv).toContain(blockingStatus);
-    expect(result.outputCsv).toContain("CANCELLED");
-  });
+      expect(stoppedStatuses).toEqual([blockingStatus]);
+      expect(result.runStatus).toBe("CANCELLED");
+      expect(provider.calls.length).toBeLessThan(4);
+      expect(result.outputCsv).toContain(blockingStatus);
+      expect(result.outputCsv).toContain("CANCELLED");
+    },
+  );
 });
