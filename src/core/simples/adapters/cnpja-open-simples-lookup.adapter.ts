@@ -1,3 +1,4 @@
+import { normalizeCnpj } from "../../cnpj/normalize-cnpj";
 import type { HttpClient } from "../../infra/http-client";
 import { FetchHttpClient } from "../../infra/http-client";
 import { AbortError, RateLimiter } from "../../infra/rate-limiter";
@@ -81,7 +82,19 @@ export class CnpjaOpenSimplesLookupAdapter implements SimplesLookupPort {
         }
 
         const payload = (await response.json()) as CnpjaOfficePayload;
-        return mapCnpjaOfficeResponse(payload);
+        const result = mapCnpjaOfficeResponse(payload);
+        if (!result.cnpj || normalizeCnpj(result.cnpj) !== cnpj) {
+          return {
+            cnpj,
+            simplesNacional: null,
+            simei: null,
+            source: "cnpja-open",
+            status: "PERMANENT_ERROR",
+            message:
+              "A resposta do provider não corresponde ao CNPJ consultado",
+          };
+        }
+        return { ...result, cnpj };
       } catch (error) {
         if (options.signal?.aborted) {
           throw new AbortError();
@@ -101,10 +114,9 @@ export class CnpjaOpenSimplesLookupAdapter implements SimplesLookupPort {
           simei: null,
           source: "cnpja-open",
           status: "TEMPORARY_ERROR",
-          message: mapLookupFailureMessage(
-            error,
-            requestAbortContext.didTimeout(),
-          ),
+          message: requestAbortContext.didTimeout()
+            ? "Timeout na consulta ao provider"
+            : "Falha na consulta ao provider",
         };
       } finally {
         requestAbortContext.clear();
@@ -183,14 +195,6 @@ function createRequestAbortContext(
       return timedOut;
     },
   };
-}
-
-function mapLookupFailureMessage(error: unknown, timedOut: boolean): string {
-  if (timedOut) {
-    return "Timeout na consulta ao provider";
-  }
-
-  return error instanceof Error ? error.message : "Falha na consulta";
 }
 
 export function mapCnpjaResponseError(
