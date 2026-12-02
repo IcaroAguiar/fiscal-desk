@@ -18,8 +18,6 @@
     "build:browser:win": "node scripts/ensure-playwright-browser.mjs win64 .playwright-browsers/win64",
     "postinstall": "npx playwright install chromium",
     "prepare": "node scripts/install-pre-push.mjs",
-    "suite:budget": "node scripts/test-budget.mjs",
-    "suite:budget:update": "node scripts/test-budget.mjs --update",
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
     "test": "vitest run",
