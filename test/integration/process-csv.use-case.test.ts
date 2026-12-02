@@ -9,6 +9,7 @@ import {
 } from "../../src/core/public-base/local-public-base.index";
 import { LocalPublicBaseSimplesLookupAdapter } from "../../src/core/simples/adapters/local-public-base-simples-lookup.adapter";
 import { MockSimplesLookupAdapter } from "../../src/core/simples/adapters/mock-simples-lookup.adapter";
+import { parseReceitaResult } from "../../src/core/simples/adapters/receita-web/receita-result.parser";
 import type {
   SimplesLookupOptions,
   SimplesLookupPort,
@@ -91,9 +92,9 @@ describe("processCsv", () => {
     expect(result.outputXlsx).toBeNull();
   });
 
-  it("uses the fiscal ingestion batch as the unique lookup handoff while preserving every output row", async () => {
+  it("uses the selected CNPJ column without dropping or consulting duplicate rows", async () => {
     const csv = [
-      "nome;cpf_cnpj",
+      "nome;cadastro",
       "Empresa A;11.222.333/0001-81",
       "Empresa B;123",
       "Empresa A duplicada;11.222.333/0001-81",
@@ -101,7 +102,14 @@ describe("processCsv", () => {
     ].join("\n");
     const provider = new CountingSuccessLookupAdapter();
 
-    const result = await processCsv(csv, provider);
+    await expect(processCsv(csv, provider)).rejects.toThrow(
+      "Nenhuma coluna de CNPJ suportada",
+    );
+    expect(provider.calls).toEqual([]);
+
+    const result = await processCsv(csv, provider, {
+      cnpjColumn: " CADASTRO ",
+    });
 
     expect(provider.calls).toEqual(["11222333000181", "12345678000195"]);
     expect(result.summary).toMatchObject({
@@ -314,7 +322,7 @@ describe("processCsv", () => {
   it("keeps tab-separated input and output aligned end to end", async () => {
     const csv = [
       "\uFEFFnome\tcpf_cnpj",
-      "Empresa A\t11.222.333/0001-81",
+      "  Empresa A  \t11.222.333/0001-81",
       "Empresa B\t12.345.678/0001-95",
     ].join("\r\n");
 
@@ -328,7 +336,7 @@ describe("processCsv", () => {
       true,
     );
     expect(result.outputCsv).toContain(
-      "Empresa A\t11.222.333/0001-81\t11.222.333/0001-81\t11222333000181\tSim\tSim\tNão\tSUCCESS\tmock\t\t2",
+      "  Empresa A  \t11.222.333/0001-81\t11.222.333/0001-81\t11222333000181\tSim\tSim\tNão\tSUCCESS\tmock\t\t2",
     );
   });
 
@@ -377,12 +385,13 @@ describe("processCsv", () => {
     expect(result.outputCsv).toContain(";mock;;5");
   });
 
-  it("counts receita-web blocking and parsing statuses as errors in the summary", async () => {
+  it("exports Receita results, leaving omitted SIMEI blank and counting blocked responses", async () => {
     const csv = [
       "nome;cpf_cnpj",
       "Empresa A;11.222.333/0001-81",
       "Empresa B;44.555.666/0001-81",
       "Empresa C;55.666.777/0001-81",
+      "Empresa D;12.345.678/0001-95",
     ].join("\n");
 
     const provider = new ErrorStatusLookupAdapter({
@@ -410,11 +419,21 @@ describe("processCsv", () => {
         status: "UNPARSABLE_RESULT",
         message: "Resposta não reconhecida",
       },
+      "12345678000195": parseReceitaResult({
+        cnpj: "12345678000195",
+        html: "Situação no Simples Nacional: Optante pelo Simples Nacional",
+        hasCaptcha: false,
+        hasError: false,
+        hasResult: true,
+      }),
     });
 
     const result = await processCsv(csv, provider);
 
     expect(result.summary.totalErros).toBe(3);
+    expect(result.outputCsv).toContain(
+      "Empresa D;12.345.678/0001-95;12.345.678/0001-95;12345678000195;Sim;Sim;;SUCCESS;receita-web;",
+    );
     expect(result.outputCsv).toContain("BLOCKED");
     expect(result.outputCsv).toContain("CAPTCHA_REQUIRED");
     expect(result.outputCsv).toContain("UNPARSABLE_RESULT");
