@@ -86,6 +86,8 @@ pnpm compare:receita-web <csv-processado> [saida.csv] [--mode sample|errors|all]
 
 ## Validação esperada
 
+- Ao alterar comportamento, prove o fluxo afetado com o `verify` do projeto ou pela interface pública. O teste deve falhar quando o comportamento quebra e continuar verde quando só os detalhes internos mudam. Use unitários para regras puras, propriedades para invariantes e testes diferenciais para reescritas que preservam comportamento. Use contagens apenas para diagnóstico.
+
 Para conferir uma mudança no aplicativo compilado, use [verify-fiscal-desk](.agents/skills/verify-fiscal-desk/SKILL.md).
 
 - Docs-only: rode `git diff --check` e confira links/paths alterados.
