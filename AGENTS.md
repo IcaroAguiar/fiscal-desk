@@ -2,13 +2,6 @@
 
 Guia operacional para agentes trabalhando neste repositório.
 
-## Idioma e postura
-
-- Responda ao usuário em português-BR.
-- Seja direto, factual e pragmático.
-- Antes de editar, leia a superfície tocada e preserve alterações não relacionadas do usuário.
-- Mudanças devem ser pequenas, revisáveis e acompanhadas de evidência de validação.
-
 ## Produto
 
 Este repositório contém o **Consulta Simples CSV**, app desktop Electron que está evoluindo para a marca **Fiscal Desk**.
@@ -50,7 +43,7 @@ Não transforme este projeto em backend remoto, banco, SaaS, plataforma fiscal g
 
 - Não exponha, versione, logue ou cole segredos, tokens, cookies, chaves, credenciais, dados fiscais privados, CNPJs reais de cliente ou nomes de empresas extraídos de bases reais.
 - Use fixtures sintéticas para testes, docs e smokes versionados.
-- `.ai/`, `.claude/`, `.lazyweb/`, `.visual-fidelity/`, outputs de QA, screenshots, artifacts, reports gerados e notas operacionais locais não devem ser versionados.
+- `.ai/`, `.claude/`, `.visual-fidelity/`, outputs de QA, screenshots, artifacts, reports gerados e notas operacionais locais não devem ser versionados.
 - Relatórios de segredo devem mostrar caminhos, variáveis, contagens e risco, nunca valores.
 - Qualquer publicação de docs locais grandes exige curadoria: remover histórico de agente, receipts obsoletos, dados sensíveis, duplicação, imagens/artefatos pesados e decisões superadas.
 
@@ -105,10 +98,3 @@ Para conferir uma mudança no aplicativo compilado, use [verify-fiscal-desk](.ag
 - Se não for possível publicar ou atualizar os GitHub Release assets, reporte o bloqueio explicitamente e não declare a versão/build como disponibilizada.
 - Publicar release, criar tag, disparar workflow ou limpar assets remotos são efeitos externos; faça apenas quando o usuário pedir ou confirmar.
 - Antes de push/release, revise o diff atual, verifique arquivos ignorados e evite publicar contexto local ou artifacts gerados.
-
-## Quando estiver em dúvida
-
-1. Leia `README.md`, `docs/README.md`, `docs/project-context.md` e a superfície de código tocada.
-2. Confirme se a mudança preserva `mock`, provider boundaries e fluxo local-first.
-3. Prefira o menor patch que resolva o pedido.
-4. Valide no caminho real afetado ou registre o bloqueio com evidência.
