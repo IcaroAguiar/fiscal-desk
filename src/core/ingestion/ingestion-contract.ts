@@ -7,8 +7,7 @@ export type FiscalIngestionInputFormat =
   (typeof FISCAL_INGESTION_INPUT_FORMAT)[keyof typeof FISCAL_INGESTION_INPUT_FORMAT];
 
 export type FiscalIngestionSourceFormat =
-  | FiscalIngestionInputFormat
-  | (string & {});
+  FiscalIngestionInputFormat | (string & {});
 
 export const FISCAL_INGESTION_SOURCE_KIND = {
   LOCAL_FILE: "local_file",

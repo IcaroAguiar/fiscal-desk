@@ -113,19 +113,10 @@ declare global {
 }
 
 export type UiStatus =
-  | "idle"
-  | "loading"
-  | "processing"
-  | "success"
-  | "cancelled"
-  | "error";
+  "idle" | "loading" | "processing" | "success" | "cancelled" | "error";
 
 export type UiView =
-  | "painel"
-  | "fila"
-  | "resultados"
-  | "atividade"
-  | "historico";
+  "painel" | "fila" | "resultados" | "atividade" | "historico";
 
 export type UiState = {
   activeView: UiView;
