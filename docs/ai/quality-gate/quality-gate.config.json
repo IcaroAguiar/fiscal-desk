@@ -25,13 +25,7 @@
     "autoImproveFromFeedback": true
   },
   "exceptions": {
-    "largeFiles": [
-      {
-        "path": "src/renderer/styles.css",
-        "reason": "Legacy single stylesheet touched by the first Fiscal Desk visual foundation; split after the design system stabilizes.",
-        "expiresAfter": "2026-06-30"
-      }
-    ]
+    "largeFiles": []
   },
   "requiredChecks": {
     "install": true,
