@@ -61,5 +61,10 @@
     "vite": "^7.1.7",
     "vitest": "^3.2.4",
     "wait-on": "^8.0.5"
+  },
+  "pnpm": {
+    "overrides": {
+      "exceljs>unzipper": "0.12.5"
+    }
   }
 }
