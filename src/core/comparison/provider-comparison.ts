@@ -28,7 +28,9 @@ export type ProviderComparisonProgress = {
 };
 
 export type ProviderComparisonDecision =
-  "concordante" | "divergente" | "inconclusivo";
+  | "concordante"
+  | "divergente"
+  | "inconclusivo";
 
 export type ProviderComparisonRow = {
   cnpj_normalizado: string;

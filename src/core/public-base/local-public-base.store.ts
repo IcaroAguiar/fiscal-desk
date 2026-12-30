@@ -49,14 +49,17 @@ type LocalPublicBaseOfficialIndexDocument = LocalPublicBaseIndexDocumentBase & {
 };
 
 type LocalPublicBaseIndexDocument =
-  LocalPublicBaseRecordsIndexDocument | LocalPublicBaseOfficialIndexDocument;
+  | LocalPublicBaseRecordsIndexDocument
+  | LocalPublicBaseOfficialIndexDocument;
 
 type LocalPublicBaseLogger = {
   warn(message: string, metadata: Record<string, unknown>): void;
 };
 
 type LocalPublicBaseWarningReason =
-  "incompatible_index_document" | "invalid_json" | "read_failed";
+  | "incompatible_index_document"
+  | "invalid_json"
+  | "read_failed";
 
 export class LocalPublicBaseStore {
   constructor(
